@@ -312,7 +312,7 @@ void UCBInjectSimulatedSource(struct Data *data, struct Orbit *orbit, struct Fla
             }
             
             //set bandwidth of data segment centered on injection
-            if(nn==0 && !flags->strainData)
+            if(nn==0 && !flags->strainData && !flags->fixData)
             {
                 if(!strcmp("dft",data->basis))
                 {

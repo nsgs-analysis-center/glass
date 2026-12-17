@@ -137,7 +137,6 @@ void initialize_analytic_orbit(struct Orbit *orbit)
 
 void initialize_numeric_orbit(struct Orbit *orbit)
 {
-    fprintf(stdout,"\n====== Initialize LISA Orbit Structure ======\n");
 
     int n,i,check;
     double junk;
@@ -205,7 +204,6 @@ void initialize_numeric_orbit(struct Orbit *orbit)
     }
     
     //calculate average arm length
-    printf("Estimating average armlengths -- assumes evenly sampled orbits\n\n");
     double L12=0.0;
     double L23=0.0;
     double L31=0.0;
@@ -238,19 +236,8 @@ void initialize_numeric_orbit(struct Orbit *orbit)
     L31 /= (double)orbit->Norb;
     L23 /= (double)orbit->Norb;
     
-    printf("Average arm lengths for the constellation:\n");
-    printf("  L12 = %g\n",L12);
-    printf("  L31 = %g\n",L31);
-    printf("  L23 = %g\n",L23);
-    printf("\n");
-    
     //are the armlenghts consistent?
     double L = (L12+L31+L23)/3.;
-    printf("Fractional deviation from average armlength for each side:\n");
-    printf("  L12 = %g\n",fabs(L12-L)/L);
-    printf("  L31 = %g\n",fabs(L31-L)/L);
-    printf("  L23 = %g\n",fabs(L23-L)/L);
-    printf("\n");
     
     //store armlenght & transfer frequency in orbit structure.
     orbit->L     = L;
@@ -264,13 +251,11 @@ void initialize_numeric_orbit(struct Orbit *orbit)
     free_double_matrix(x,3);
     free_double_matrix(y,3);
     free_double_matrix(z,3);
-    fprintf(stdout,"=============================================\n");
 
 }
 
 void initialize_interpolated_analytic_orbits(struct Orbit *orbit, double Tobs, double t0)
 {
-    fprintf(stdout,"\n====== Initialize LISA Orbit Structure ======\n");
 
     //store armlength & transfer frequency in orbit structure.
     orbit->L     = LARM;
@@ -323,7 +308,6 @@ void initialize_interpolated_analytic_orbits(struct Orbit *orbit, double Tobs, d
     }
     
     //calculate average arm length
-    printf("Estimating average armlengths -- assumes evenly sampled orbits\n\n");
     double L12=0.0;
     double L23=0.0;
     double L31=0.0;
@@ -355,28 +339,14 @@ void initialize_interpolated_analytic_orbits(struct Orbit *orbit, double Tobs, d
     L12 /= (double)orbit->Norb;
     L31 /= (double)orbit->Norb;
     L23 /= (double)orbit->Norb;
-    
-    printf("  Average arm lengths for the constellation:\n");
-    printf("   L12 = %g\n",L12);
-    printf("   L31 = %g\n",L31);
-    printf("   L23 = %g\n",L23);
-    printf("\n");
-    
+        
     //are the armlenghts consistent?
     double L = (L12+L31+L23)/3.;
-    printf("  Fractional deviation from average armlength for each side:\n");
-    printf("   L12 = %g\n",fabs(L12-L)/L);
-    printf("   L31 = %g\n",fabs(L31-L)/L);
-    printf("   L23 = %g\n",fabs(L23-L)/L);
-    printf("\n");
-    
     
     //free local memory
     free(x);
     free(y);
     free(z);
-    fprintf(stdout,"=============================================\n");
-
 }
 
 void free_orbit(struct Orbit *orbit)

@@ -505,7 +505,7 @@ void print_chain_files(struct Data *data, struct Model **model, struct Chain *ch
             n = chain->index[ic];
             logL=0.0;
             logL += model[n]->logL+model[n]->logLnorm;
-            fprintf(chain->likelihoodFile,  "%lg ",logL);
+            fprintf(chain->likelihoodFile,  "%.16e ",logL);
             fprintf(chain->temperatureFile, "%lg ",1./chain->temperature[ic]);
         }
         fprintf(chain->likelihoodFile, "\n");

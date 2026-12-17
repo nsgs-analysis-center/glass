@@ -116,13 +116,14 @@ int main(int argc, char *argv[])
         UCBInjectSimulatedSource(data,orbit,flags,inj);
     }
     
-    /* noise model */
-    GetDynamicNoiseModel(data,orbit,flags);
-
     /* read data */
     if(flags->strainData)
         ReadData(data,orbit,flags);
-    else if(flags->simNoise)
+    
+    /* noise model */
+    GetDynamicNoiseModel(data,orbit,flags);
+    
+    if(flags->simNoise)
         MyAddNoiseWDM(data,data->tdi);
 
     /* Store DFT copy of simulated data */

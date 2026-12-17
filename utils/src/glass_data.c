@@ -82,6 +82,40 @@ void initialize_orbit(struct Data *data, struct Orbit *orbit, struct Flags *flag
     data->sine_f_on_fstar = sin((data->fmin + (data->fmax-data->fmin)/2.)/orbit->fstar);
 }
 
+void mpi_send_chain(struct Chain *chain, int dest)
+{
+    int NC = chain->NC;
+    
+    //pack up and send integers
+    int int_values[NC];
+    for(int n=0; n<NC; n++) int_values[n] = chain->index[n];
+    MPI_Send(&int_values, NC, MPI_INT, dest, 0, MPI_COMM_WORLD);
+    
+    //pack up and send doubles
+    double double_values[NC+1];
+    for(int n=0; n<NC; n++) double_values[n] = chain->temperature[n];
+    double_values[NC] = chain->logLmax;
+    MPI_Send(&double_values, NC+1, MPI_DOUBLE, dest, 0, MPI_COMM_WORLD);
+}
+
+void mpi_receive_chain(struct Chain *chain, int source)
+{
+    MPI_Status status;
+
+    int NC = chain->NC;
+
+    //receive and unpac integers
+    int int_values[NC];
+    MPI_Recv(&int_values, NC, MPI_INT, source, 0, MPI_COMM_WORLD, &status);
+    for(int n=0; n<NC; n++) chain->index[n] = int_values[n];
+    
+    //recieve and unpack doubles
+    double double_values[NC+1];
+    MPI_Recv(&double_values, NC+1, MPI_DOUBLE, source, 0, MPI_COMM_WORLD, &status);
+    for(int n=0; n<NC; n++) chain->temperature[n] = double_values[n];
+    chain->logLmax = double_values[NC];
+}
+
 //TODO: Move file pointers to Model instead of Chain structs
 void initialize_chain(struct Chain *chain, struct Flags *flags, unsigned int *seed, const char *mode)
 {
@@ -339,17 +373,15 @@ void mpi_send_noise(struct Noise *noise, int dest)
     int Nlayer = noise->Nlayer;
     int Nchannel = noise->Nchannel;
     int Nsend = Nchannel*Nlayer + 3*N;
-    double *double_values = double_vector(Nsend);
-    
-    for(int n=0; n<N; n++)
-    {
-        double_values[n]     = noise->detC[n];
-        double_values[n+N]   = noise->transfer[n];
-        double_values[n+2*N] = noise->f[n];
-    }
-    for(int n=0; n<Nchannel*Nlayer; n++) double_values[n+3*N] = noise->eta[n];
-    MPI_Send(double_values, Nsend, MPI_DOUBLE, dest, 0, MPI_COMM_WORLD);
-    
+//    double *double_values = double_vector(Nsend);
+//    for(int n=0; n<N; n++)
+//    {
+//        double_values[n]     = noise->detC[n];
+//        double_values[n+N]   = noise->transfer[n];
+//        double_values[n+2*N] = noise->f[n];
+//    }
+//    MPI_Send(double_values, Nsend, MPI_DOUBLE, dest, 0, MPI_COMM_WORLD);
+
     //pack up and send covariance matrices
     int Ncij = Nchannel*Nchannel*N;
     Nsend = 2*Ncij;
@@ -361,7 +393,7 @@ void mpi_send_noise(struct Noise *noise, int dest)
         {
             for(int n=0; n<N; n++)
             {
-                m = i*Nchannel + j*Nchannel + n;
+                m = (i*Nchannel + j)*N + n;
                 cij_values[m]      = noise->C[i][j][n];
                 cij_values[m+Ncij] = noise->invC[i][j][n];
             }
@@ -370,7 +402,7 @@ void mpi_send_noise(struct Noise *noise, int dest)
     MPI_Send(cij_values, Nsend, MPI_DOUBLE, dest, 0, MPI_COMM_WORLD);
 
     free_double_vector(cij_values);
-    free_double_vector(double_values);
+//    free_double_vector(double_values);
 }
 
 void mpi_receive_noise(struct Noise *noise, int source)
@@ -390,15 +422,16 @@ void mpi_receive_noise(struct Noise *noise, int source)
     int Nlayer = noise->Nlayer;
     int Nchannel = noise->Nchannel;
     int Nrecv = Nchannel*Nlayer + 3*N;
-    double *double_values = double_vector(Nrecv);
-    MPI_Recv(double_values, Nrecv, MPI_DOUBLE, source, 0, MPI_COMM_WORLD, &status);
-    for(int n=0; n<N; n++)
-    {
-        noise->detC[n]     = double_values[n];
-        noise->transfer[n] = double_values[n+N];
-        noise->f[n]        = double_values[n+2*N];
-    }
-    for(int n=0; n<Nchannel*Nlayer; n++) noise->eta[n] = double_values[n+3*N];
+//    double *double_values = double_vector(Nrecv);
+//
+//    MPI_Recv(double_values, Nrecv, MPI_DOUBLE, source, 0, MPI_COMM_WORLD, &status);
+//    for(int n=0; n<N; n++)
+//    {
+//        noise->detC[n]     = double_values[n];
+//        noise->transfer[n] = double_values[n+N];
+//        noise->f[n]        = double_values[n+2*N];
+//    }
+//    for(int n=0; n<Nchannel*Nlayer; n++) noise->eta[n] = double_values[n+3*N];
 
     //receive and unpack covariance matrices
     int Ncij = Nchannel*Nchannel*N;
@@ -412,14 +445,14 @@ void mpi_receive_noise(struct Noise *noise, int source)
         {
             for(int n=0; n<N; n++)
             {
-                m = i*Nchannel + j*Nchannel + n;
+                m = (i*Nchannel + j)*N + n;
                 noise->C[i][j][n]    = cij_values[m];
                 noise->invC[i][j][n] = cij_values[m+Ncij];
             }
         }
     }
 
-    free_double_vector(double_values);
+//    free_double_vector(double_values);
     free_double_vector(cij_values);
 }
 
@@ -474,6 +507,14 @@ void mpi_send_data(struct Data *data, int dest)
     int_values[8] = data->lmax;
     MPI_Send(&int_values, 9, MPI_INT, dest, 0, MPI_COMM_WORLD);
     
+    //pack up and send wdm-related integers
+    int wdm_values[4];
+    wdm_values[0] = data->wdm->kmin;
+    wdm_values[1] = data->wdm->kmax;
+    wdm_values[2] = data->wdm->imin;
+    wdm_values[3] = data->wdm->imax;
+    MPI_Send(&wdm_values, 4, MPI_INT, dest, 0, MPI_COMM_WORLD);
+
     //pack up send doubles
     double double_values[9];
     double_values[0] = data->logN;
@@ -511,6 +552,14 @@ void mpi_receive_data(struct Data *data, int source)
     data->lmin     = int_values[7];
     data->lmax     = int_values[8];
     
+    //receive and unpack wdm-related integers
+    int wdm_values[4];
+    MPI_Recv(&wdm_values, 4, MPI_INT, source, 0, MPI_COMM_WORLD, &status);
+    data->wdm->kmin = wdm_values[0];
+    data->wdm->kmax = wdm_values[1];
+    data->wdm->imin = wdm_values[2];
+    data->wdm->imax = wdm_values[3];
+
     //receive and unpack doubles
     double double_values[9];
     MPI_Recv(&double_values, 9, MPI_DOUBLE, source, 0, MPI_COMM_WORLD, &status);
@@ -1053,9 +1102,7 @@ void ReadASCII_timeseries(struct Data* data, struct TDI* tdi_dft, struct TDI* td
 
 void ReadData(struct Data *data, struct Orbit *orbit, struct Flags *flags)
 {
-    if(!flags->quiet)
-        
-    fprintf(stdout,"\n================== ReadData =================\n");
+    if(!flags->quiet) fprintf(stdout,"\n================== ReadData =================\n");
 
     /* load full dataset */
     struct TDI *tdi_full_dft = malloc(sizeof(struct TDI));
@@ -1097,9 +1144,12 @@ void ReadData(struct Data *data, struct Orbit *orbit, struct Flags *flags)
         data->lmin = (int)floor(data->fmin/WDM_BANDWIDTH);
         data->lmax = data->lmin + data->Nlayer;
 
-        printf("  Minimum frequency layer=%i, maximum layer=%i\n",data->lmin,data->lmax-1);
-        printf("  fmin=%lg, fmax=%lg\n",data->fmin,data->fmax);
-
+        if(!flags->quiet)
+        {
+            printf("  Minimum frequency layer=%i, maximum layer=%i\n",data->lmin,data->lmax-1);
+            printf("  fmin=%lg, fmax=%lg\n",data->fmin,data->fmax);
+        }
+        
         //reset wdm basis max and min ranges
         wdm_pixel_to_index(data->wdm,0,data->lmin,&data->wdm->kmin);
         wdm_pixel_to_index(data->wdm,0,data->lmax,&data->wdm->kmax);
@@ -1144,7 +1194,7 @@ void ReadData(struct Data *data, struct Orbit *orbit, struct Flags *flags)
     free_tdi(tdi_full_dft);
     free_tdi(tdi_full_dwt);
     
-    fprintf(stdout,"=============================================\n");
+    if(!flags->quiet) fprintf(stdout,"=============================================\n");
 }
 
 void GetNoiseModel(struct Data *data, struct Orbit *orbit, struct Flags *flags)
@@ -1553,7 +1603,8 @@ void print_wdm_dft_spectra(struct Data *data, struct TDI *tdi, char filename[])
     struct WDM *wdm = data->wdm;
     int N = wdm->NF*wdm->NT;
     double T = N*LISA_CADENCE;
-
+    double norm = sqrt(2.*wdm->cadence/(double)(N));
+    
     double **freqData = double_matrix(3,N+2); //needs DF & Nyq. bins for norms
     double **waveData = double_matrix(3,N);
 
@@ -1583,7 +1634,7 @@ void print_wdm_dft_spectra(struct Data *data, struct TDI *tdi, char filename[])
         double f = (double)n/T;
         if(f>data->fmin && f < data->fmax)
         {
-            fprintf(fptr,"%.14e %.14e %.14e %.14e %.14e %.14e %.14e\n", n/T, freqData[0][2*n],freqData[0][2*n+1],freqData[1][2*n],freqData[1][2*n+1], freqData[2][2*n],freqData[2][2*n+1]);
+            fprintf(fptr,"%.14e %.14e %.14e %.14e %.14e %.14e %.14e\n", n/T, freqData[0][2*n]*norm,freqData[0][2*n+1]*norm,freqData[1][2*n]*norm,freqData[1][2*n+1]*norm, freqData[2][2*n]*norm,freqData[2][2*n+1]*norm);
         }
     }
     fclose(fptr);
@@ -1745,6 +1796,7 @@ void parse_data_args(int argc, char **argv, struct Data *data, struct Orbit *orb
     flags->burnin      = 1;
     flags->debug       = 0;
     flags->strainData  = 0;
+    flags->fixData     = 0;
     flags->timeseries  = false;
     flags->hdf5Data    = 0;
     flags->psd         = 0;
@@ -1754,6 +1806,7 @@ void parse_data_args(int argc, char **argv, struct Data *data, struct Orbit *orb
     flags->NMCMC       = 1000;
     flags->NBURN       = 1000;
     flags->threads     = 12;
+    flags->cheat       = 0;
     sprintf(flags->runDir,"./");
     chain->NC          = 12;//number of chains
     int set_fmax_flag  = 0; //flag watching for if fmax is set by CLI

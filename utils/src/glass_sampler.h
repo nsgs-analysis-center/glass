@@ -116,6 +116,13 @@ struct Proposal
     ///@}
 };
 
+/** @name MPI calls to share Proposal structures
+Send/Recieve parts of Proposal structures that are different for each segment
+ */
+///@{
+void mpi_send_proposal(struct Proposal **proposal, int dest);
+void mpi_receive_proposal(struct Proposal **proposal, int source);
+///@}
 
 /** \brief Parallel tempering exchange
  

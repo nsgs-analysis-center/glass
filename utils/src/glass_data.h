@@ -183,6 +183,7 @@ struct Flags
     int detached;   //!<`[--detached; default=FALSE]`: assume binary is detached, fdot prior becomes \f$U[\dot{f}(\mathcal{M}_c=0.15),\dot{f}(\mathcal{M}_c=1.00)]\f$
     int triggerTime;//!<`[--trigger; default=Tobs/2]`: trigger for transient analysis. tref prior becomes \f$U[t_{\rm trigger}-\delta_t,t_{\rm trigger}+\delta_t]\f
     int strainData; //!<`[--data=FILENAME; default=FALSE]`: read data from ASCII file instead of simulate internally.
+    int fixData;    //!<when `TRUE`, data frequency/layer grid is fixed by the caller (e.g. GlobalFit full-band grid) and injection routines must not re-center or resize it around the first injection. Default=`FALSE`.
     bool timeseries;//!<`[--data=FILENAME; default=FALSE]`: whether or not given ASCII file is a timeseries. If false, assumed to be frequency domain.
     int hdf5Data;   //!<'[--hdf5Data=FILENAME; default=FALSE]`: read data from LDC HDF5 file (compatible w/ Sangria dataset).
     int orbit;      //!<`[--orbit=FILENAME; default=FALSE]`: use numerical spacecraft ephemerides supplied in `FILENAME`. `--orbit` argument sets flag to `TRUE`.
@@ -461,6 +462,8 @@ void initialize_orbit(struct Data *data, struct Orbit *orbit, struct Flags *flag
  \brief Allocates and initializes Chain structure and prepares output files.
  */
 void initialize_chain(struct Chain *chain, struct Flags *flags, unsigned int *seed, const char *mode);
+void mpi_send_chain(struct Chain *chain, int dest);
+void mpi_receive_chain(struct Chain *chain, int source);
 
 /** @name Allocate memory for structures */
 ///@{

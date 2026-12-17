@@ -609,6 +609,7 @@ void initialize_ucb_state(struct Data *data, struct Orbit *orbit, struct Flags *
 
         //set noise model
         copy_noise(data->noise, model[ic]->noise);
+        copy_noise(data->noise, trial[ic]->noise);
         
         //draw signal model
         for(int n=0; n<DMAX; n++)
@@ -731,6 +732,7 @@ void initialize_vgb_state(struct Data *data, struct Orbit *orbit, struct Flags *
 
         //set noise model
         copy_noise(data->noise, model[ic]->noise);
+        copy_noise(data->noise, trial[ic]->noise);
         
         //set signal model
         model[ic]->source[0]->f0       = inj->f0;

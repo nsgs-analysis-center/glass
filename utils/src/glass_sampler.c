@@ -16,6 +16,103 @@
 
 #include "glass_utils.h"
 
+void mpi_send_proposal(struct Proposal **proposal, int dest)
+{
+    int Ni,Nj,Nk;
+    
+    struct Proposal *p = NULL;
+    
+    //proposal 0: prior
+    //the only part stored here is the sky location which is common to all sources
+    
+    //proposal 1: fstat draw
+    p = proposal[1];
+    Ni=3;
+    Nj=2;
+    double pmatrix[Ni*Nj];
+
+    for(int i=0; i<Ni; i++)
+        for(int j=0; j<Nj; j++)
+            pmatrix[i*Nj + j] = p->matrix[i][j];
+    
+    MPI_Send(&pmatrix, Ni*Nj, MPI_DOUBLE, dest, 0, MPI_COMM_WORLD);
+
+    Ni = p->matrix[0][0]; //n_f;
+    Nj = p->matrix[1][0]; //n_theta;
+    Nk = p->matrix[2][0]; //n_phi;
+    double ptensor[Ni*Nj*Nk];
+    for(int i=0; i<Ni; i++)
+        for(int j=0; j<Nj; j++)
+            for(int k=0; k<Nk; k++)
+                ptensor[i*Nj*Nk + j*Nk + k]=p->tensor[i][j][k];
+    
+    MPI_Send(&ptensor, Ni*Nj*Nk, MPI_DOUBLE, dest, 0, MPI_COMM_WORLD);
+
+    //proposal 2: fstat jump
+    //references proposal 1
+    
+    //proposal 3: extrinsic prior
+    //common
+    
+    //proposal 4: fisher
+    //sources carry their own Fisher matrix
+    
+    //proposal 5: fm shift
+    //common
+    
+    //proposal 6: psi-phi jump
+    //common
+}
+
+void mpi_receive_proposal(struct Proposal **proposal, int source)
+{
+    MPI_Status status;
+
+    int Ni,Nj,Nk;
+    
+    struct Proposal *p = NULL;
+    
+    //proposal 0: prior
+    //the only part stored here is the sky location which is common to all sources
+    
+    //proposal 1: fstat draw
+    Ni=3;
+    Nj=2;
+    double pmatrix[Ni*Nj];
+    p = proposal[1];
+    MPI_Recv(&pmatrix, Ni*Nj, MPI_DOUBLE, source, 0, MPI_COMM_WORLD, &status);
+    for(int i=0; i<Ni; i++)
+        for(int j=0; j<Nj; j++)
+            p->matrix[i][j] = pmatrix[i*Nj + j];
+    
+    
+    Ni = p->matrix[0][0]; //n_f;
+    Nj = p->matrix[1][0]; //n_theta;
+    Nk = p->matrix[2][0]; //n_phi;
+    double ptensor[Ni*Nj*Nk];
+    MPI_Recv(&ptensor, Ni*Nj*Nk, MPI_DOUBLE, source, 0, MPI_COMM_WORLD, &status);
+    for(int i=0; i<Ni; i++)
+        for(int j=0; j<Nj; j++)
+            for(int k=0; k<Nk; k++)
+                p->tensor[i][j][k] = ptensor[i*Nj*Nk + j*Nk + k];
+
+    
+    //proposal 2: fstat jump
+    //references proposal 1
+    
+    //proposal 3: extrinsic prior
+    //common
+    
+    //proposal 4: fisher
+    //sources carry their own Fisher matrix
+    
+    //proposal 5: fm shift
+    //common
+    
+    //proposal 6: psi-phi jump
+    //common
+}
+
 void ptmcmc(struct Model **model, struct Chain *chain, struct Flags *flags)
 {
     int a, b;

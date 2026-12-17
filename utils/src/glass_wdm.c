@@ -210,7 +210,6 @@ static void wdm_lookup_table(struct WDM *wdm)
 }
 void initialize_wdm(struct WDM *wdm, double T)
 {
-    fprintf(stdout,"\n========= Initialize WDM Basis ==========\n");
     wdm->NT = (int)ceil(T/WDM_DURATION);
     wdm->NF = WDM_DURATION/LISA_CADENCE;
     wdm->df = WDM_BANDWIDTH; // Pixel spacing in f
@@ -264,12 +263,6 @@ void initialize_wdm(struct WDM *wdm, double T)
     //set defaults for min and maximum pixels
     wdm_pixel_to_index(wdm,0,1,&wdm->kmin);         //first pixel of second layer
     wdm_pixel_to_index(wdm,0,wdm->NF-1,&wdm->kmax); //first pixel of last layer
-
-    fprintf(stdout,"  Number of time pixels:        %i\n", wdm->NT);
-    fprintf(stdout,"  Duration of time pixels:      %g [hr]\n", wdm->dt/3600);
-    fprintf(stdout,"  Number of frequency layers:   %i\n", wdm->NF);
-    fprintf(stdout,"  Bandwidth of frequency layer: %g [uHz]\n", wdm->df*1e6);
-    fprintf(stdout,"=============================================\n");
 }
 
 void inline wdm_index_to_pixel(struct WDM *wdm, int *i, int *j, int k)
